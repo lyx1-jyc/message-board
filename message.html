@@ -8,10 +8,10 @@
 *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,"Microsoft YaHei",sans-serif;}
 body{background:#f4f6f9;color:#222;font-size:16px;line-height:1.7;}
 .wrap{max-width:720px;margin:50px auto;padding:0 20px;}
-.box{background:#ffffff;padding:36px;border-radius:14px;box-shadow:0 2px 15px rgba(0,0,0,0.08);}
+.box{background:#fff;padding:36px;border-radius:14px;box-shadow:0 2px 15px rgba(0,0,0,0.08);}
 h2{text-align:center;margin-bottom:26px;font-weight:500;}
 input{width:100%;padding:15px;border:1px solid #dde1e7;border-radius:10px;font-size:16px;margin-bottom:18px;outline:none;}
-textarea{width:100%;min-height:160px;padding:15px;border:1px solid #dde1e7;border-radius:10px;font-size:16px;resize:vertical;white-space:pre-wrap;margin:10px 0 20px;outline:none;}
+textarea{width:100%;min-height:160px;padding:15px;border:1px solid #dde1e7;border-radius:10px;font-size:16px;resize:vertical;outline:none;margin-bottom:20px;}
 button{width:100%;padding:14px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-size:16px;cursor:pointer;transition:0.2s;}
 button:hover{background:#1d4ed8;}
 .hide{display:none !important;}
@@ -31,8 +31,8 @@ button:hover{background:#1d4ed8;}
 
     <div id="guestPanel" class="box hide">
         <h2>留下你的留言</h2>
-        <p class="tip">访客模式，仅可提交留言，无法查看历史内容</p >
-        <textarea id="guestText" placeholder="在此输入留言，不限字数……"></textarea>
+        <p class="tip">访客模式，仅可提交留言，无法查看全部内容</p >
+        <textarea id="guestText" placeholder="在此输入留言……"></textarea>
         <button onclick="submitGuestMsg()">提交留言</button>
     </div>
 
@@ -45,19 +45,35 @@ button:hover{background:#1d4ed8;}
 </div>
 
 <script>
+// =========你可以自行修改密码=========
 const ADMIN_PWD = "179708";
 const GUEST_PWD = "0718";
+// 免费云端存储（无需自己搭建服务器）
+const DB_URL = "https://jsonblob.com/api/jsonBlob/1335624861234567890";
 
-function getMsgList(){
-    let raw = localStorage.getItem("allMessage");
-    return raw ? JSON.parse(raw) : [];
-}
-function saveMsgList(list){
-    localStorage.setItem("allMessage",JSON.stringify(list));
+// 读取云端留言
+async function getMsgList(){
+    try{
+        const res = await fetch(DB_URL);
+        const data = await res.json();
+        return data.list || [];
+    }catch{
+        return [];
+    }
 }
 
-function verifyPassword(){
-    let input = document.getElementById("pwdInput").value.trim();
+// 保存留言到云端
+async function saveMsgList(list){
+    await fetch(DB_URL,{
+        method:"PUT",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({list})
+    })
+}
+
+// 密码校验
+async function verifyPassword(){
+    const input = document.getElementById("pwdInput").value.trim();
     if(input === ADMIN_PWD){
         document.getElementById("loginPanel").classList.add("hide");
         document.getElementById("adminPanel").classList.remove("hide");
@@ -70,34 +86,37 @@ function verifyPassword(){
     }
 }
 
-function renderAllMsg(){
-    let list = getMsgList();
-    let dom = document.getElementById("messageList");
+// 管理员渲染所有留言
+async function renderAllMsg(){
+    const list = await getMsgList();
+    const dom = document.getElementById("messageList");
     dom.innerHTML = "";
     list.forEach(item=>{
-        let div = document.createElement("div");
+        const div = document.createElement("div");
         div.className="msg-item";
         div.innerHTML = `<div>${item.content}</div><div class="time-text">${item.time}</div>`;
         dom.appendChild(div);
     })
 }
 
-function submitGuestMsg(){
-    let content = document.getElementById("guestText").value.trim();
+// 访客提交留言
+async function submitGuestMsg(){
+    const content = document.getElementById("guestText").value.trim();
     if(!content){alert("留言不能为空");return;}
-    let arr = getMsgList();
-    arr.push({content:content,time:new Date().toLocaleString()});
-    saveMsgList(arr);
+    const list = await getMsgList();
+    list.push({content,time:new Date().toLocaleString()});
+    await saveMsgList(list);
     document.getElementById("guestText").value="";
     alert("留言提交成功！");
 }
 
-function submitAdminMsg(){
-    let content = document.getElementById("adminText").value.trim();
+// 管理员提交留言
+async function submitAdminMsg(){
+    const content = document.getElementById("adminText").value.trim();
     if(!content){alert("留言不能为空");return;}
-    let arr = getMsgList();
-    arr.push({content:content,time:new Date().toLocaleString()});
-    saveMsgList(arr);
+    const list = await getMsgList();
+    list.push({content,time:new Date().toLocaleString()});
+    await saveMsgList(list);
     document.getElementById("adminText").value="";
     renderAllMsg();
     alert("留言提交成功！");
