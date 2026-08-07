@@ -49,14 +49,14 @@ button:hover{background:#1d4ed8;}
 const ADMIN_PWD = "179708";
 const GUEST_PWD = "0718";
 // 免费云端存储（无需自己搭建服务器）
-const DB_URL = "https://jsonblob.com/api/jsonBlob/1335624861234567890";
+const DB_URL = "https://jsonblob.com/api/jsonBlob/019fdaae-7f16-7699-82d4-e02d2051da5f/json";
 
 // 读取云端留言
 async function getMsgList(){
     try{
         const res = await fetch(DB_URL);
         const data = await res.json();
-        return data.list || [];
+        return Array.isArray(data)?data:[];
     }catch{
         return [];
     }
@@ -67,7 +67,7 @@ async function saveMsgList(list){
     await fetch(DB_URL,{
         method:"PUT",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({list})
+        body:JSON.stringify(list)
     })
 }
 
