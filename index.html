@@ -45,15 +45,14 @@ button:hover{background:#1d4ed8;}
 </div>
 
 <script>
-// 配置信息
+// =========配置信息不要改错=========
 const ADMIN_PWD = "179708";
 const GUEST_PWD = "0718";
 const SUPABASE_URL = "https://hfyyjhbuvjvpjdrkcpvo.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_zJYwsJpfIEh-qUqyl4VWw_XEhGTHFb";
 
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// 密码校验函数（修复缺失函数报错）
 function checkPassword(){
     const val = document.getElementById("pwdInput").value.trim();
     if(val === GUEST_PWD){
@@ -68,9 +67,8 @@ function checkPassword(){
     }
 }
 
-// 加载所有留言
 async function loadAllMsg(){
-    const {data,error} = await supabase
+    const {data,error} = await sb
         .from("messages")
         .select("content,create_time")
         .order("create_time",{asc:false});
@@ -95,14 +93,13 @@ async function loadAllMsg(){
     })
 }
 
-// 访客提交留言
 async function guestSend(){
     const text = document.getElementById("guestText").value.trim();
     if(!text){
         alert("内容不能为空");
         return;
     }
-    const {error} = await supabase.from("messages").insert([{content:text}]);
+    const {error} = await sb.from("messages").insert([{content:text}]);
     if(error){
         alert("提交失败："+error.message);
     }else{
@@ -111,14 +108,13 @@ async function guestSend(){
     }
 }
 
-// 管理员提交留言
 async function adminSend(){
     const text = document.getElementById("adminText").value.trim();
     if(!text){
         alert("内容不能为空");
         return;
     }
-    const {error} = await supabase.from("messages").insert([{content:text}]);
+    const {error} = await sb.from("messages").insert([{content:text}]);
     if(error){
         alert("提交失败："+error.message);
     }else{
