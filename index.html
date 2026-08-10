@@ -2,126 +2,101 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>留言板</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,"Microsoft YaHei",sans-serif;}
-body{background:#f4f6f9;color:#222;font-size:16px;line-height:1.7;}
-.wrap{max-width:720px;margin:50px auto;padding:0 20px;}
-.box{background:#fff;padding:36px;border-radius:16px;box-shadow:0 2px 15px #00000012;}
-h2{margin-bottom:24px;font-weight:500;text-align:center;}
-input,textarea{width:100%;padding:14px;border:1px solid #dde1eb;border-radius:10px;font-size:16px;outline:none;margin-bottom:18px;}
-button{width:100%;padding:14px;background:#2563eb;color:white;border:none;border-radius:10px;font-size:16px;cursor:pointer;transition:0.2s;}
-button:hover{background:#1d4ed8;}
-.hide{display:none !important;}
-.msg-item{background:#f7f8fc;padding:16px;border-radius:10px;margin-bottom:12px;}
-.time-text{font-size:13px;color:#777;margin-top:6px;}
-.tip{text-align:center;color:#666;margin-bottom:16px;}
+*{box-sizing:border-box;font-family:system-ui}
+body{max-width:640px;margin:30px auto;padding:0 16px}
+.box{border:1px solid #ddd;border-radius:8px;padding:16px;margin:12px 0}
+textarea{width:100%;min-height:80px;padding:8px;font-size:15px}
+input{width:100%;padding:8px;margin:6px 0;font-size:15px}
+button{padding:9px 16px;margin:4px;border:none;border-radius:6px;background:#2563eb;color:#fff;font-size:15px}
+.item{padding:10px;border-bottom:1px solid #eee}
+.time{color:#666;font-size:13px}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-<div class="wrap">
-    <div id="loginBox" class="box">
-        <h2>请输入密码进入留言板</h2>
-        <input id="pwdInput" type="password" placeholder="输入密码">
-        <button onclick="checkPassword()">确认进入</button>
-    </div>
-
-    <div id="guestBox" class="box hide">
-        <h2>留言区域</h2>
-        <p class="tip">访客模式：仅可留言，无法查看全部消息</p >
-        <textarea id="guestText" rows="6" placeholder="写下你的留言..."></textarea>
-        <button onclick="guestSend()">提交留言</button>
-    </div>
-
-    <div id="adminBox" class="box hide">
-        <h2>管理员留言面板</h2>
-        <textarea id="adminText" rows="4" placeholder="新增留言"></textarea>
-        <button onclick="adminSend()">发送留言</button>
-        <h3 style="margin:30px 0 12px;">全部留言</h3>
-        <div id="allMessageList"></div>
-    </div>
+<h2>留言板</h2>
+<div class="box">
+  <div>请输入密码</div>
+  <input id="pwdInput" placeholder="输入密码" type="password">
+  <button onclick="login()">确认登录</button>
 </div>
 
+<div id="guestView" class="box" style="display:none">
+  <h4>访客模式 · 提交留言</h4>
+  <textarea id="msgInput" placeholder="写下你的留言..."></textarea>
+  <br>
+  <button onclick="submitMsg()">提交留言</button>
+</div>
+
+<div id="adminView" class="box" style="display:none">
+  <h4>管理员模式 · 全部留言</h4>
+  <textarea id="msgInput2" placeholder="写下你的留言..."></textarea>
+  <br>
+  <button onclick="submitMsg()">提交留言</button>
+  <hr>
+  <div id="listWrap"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-// =========配置信息不要改错=========
-const ADMIN_PWD = "179708";
-const GUEST_PWD = "0718";
-const SUPABASE_URL = "https://hfyyjhbuvjvpjdrkcpvo.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_zJYwsJpfIEh-qUqyl4VWw_XEhGTHFb";
+// ========== 【这里两处你替换】 ==========
+const SUPABASE_URL = "https://hfyrjlhbjuvjpjdkrco.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_zJYwsJpflEh-qdUqyl4VVw_XEhGTHFb";
+// ======================================
 
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const { createClient } = window.supabase;
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-function checkPassword(){
-    const val = document.getElementById("pwdInput").value.trim();
-    if(val === GUEST_PWD){
-        document.getElementById("loginBox").classList.add("hide");
-        document.getElementById("guestBox").classList.remove("hide");
-    }else if(val === ADMIN_PWD){
-        document.getElementById("loginBox").classList.add("hide");
-        document.getElementById("adminBox").classList.remove("hide");
-        loadAllMsg();
-    }else{
-        alert("密码错误");
-    }
+// 密码你可以自行修改
+const ADMIN_PWD = "179708";   // 你的管理员密码（看全部留言）
+const GUEST_PWD = "0718";   // 发给别人的访客密码（只能留言）
+
+async function login(){
+  const pwd = document.getElementById("pwdInput").value.trim();
+  document.getElementById("guestView").style.display="none";
+  document.getElementById("adminView").style.display="none";
+  if(pwd===GUEST_PWD){
+    document.getElementById("guestView").style.display="block";
+  }else if(pwd===ADMIN_PWD){
+    document.getElementById("adminView").style.display="block";
+    await loadAllMessage();
+  }else{
+    alert("密码错误");
+  }
 }
 
-async function loadAllMsg(){
-    const {data,error} = await sb
-        .from("messages")
-        .select("content,create_time")
-        .order("create_time",{asc:false});
-    const listDom = document.getElementById("allMessageList");
-    listDom.innerHTML = "";
-    if(error){
-        alert("读取失败："+error.message);
-        return;
-    }
-    if(data.length === 0){
-        listDom.innerHTML = "<div class='msg-item'>暂无留言</div>";
-        return;
-    }
-    data.forEach(item=>{
-        const div = document.createElement("div");
-        div.className = "msg-item";
-        div.innerHTML = `
-            <div>${item.content}</div>
-            <div class="time-text">${new Date(item.create_time).toLocaleString()}</div>
-        `;
-        listDom.appendChild(div);
-    })
+async function submitMsg(){
+  const content = (document.getElementById("msgInput").value||document.getElementById("msgInput2").value).trim();
+  if(!content){alert("留言不能为空");return;}
+  const {error}=await supabase.from("message").insert([{content}]);
+  if(error){
+    alert("提交失败："+error.message);
+  }else{
+    alert("留言成功");
+    document.getElementById("msgInput").value="";
+    document.getElementById("msgInput2").value="";
+    await loadAllMessage();
+  }
 }
 
-async function guestSend(){
-    const text = document.getElementById("guestText").value.trim();
-    if(!text){
-        alert("内容不能为空");
-        return;
-    }
-    const {error} = await sb.from("messages").insert([{content:text}]);
-    if(error){
-        alert("提交失败："+error.message);
-    }else{
-        alert("留言成功！");
-        document.getElementById("guestText").value = "";
-    }
+async function loadAllMessage(){
+  const {data,error}=await supabase.from("message").select("*").order("created_at",{ascending:false});
+  if(error) return console.error(error);
+  const wrap=document.getElementById("listWrap");
+  wrap.innerHTML="";
+  data.forEach(row=>{
+    const d=new Date(row.created_at);
+    wrap.innerHTML+=`
+    <div class="item">
+      <div>${escapeHtml(row.content)}</div>
+      <div class="time">${d.toLocaleString()}</div>
+    </div>`;
+  })
 }
 
-async function adminSend(){
-    const text = document.getElementById("adminText").value.trim();
-    if(!text){
-        alert("内容不能为空");
-        return;
-    }
-    const {error} = await sb.from("messages").insert([{content:text}]);
-    if(error){
-        alert("提交失败："+error.message);
-    }else{
-        alert("留言成功！");
-        document.getElementById("adminText").value = "";
-        loadAllMsg();
-    }
+function escapeHtml(str){
+  return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 </script>
 </body>
