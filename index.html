@@ -1,102 +1,116 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<title>留言板</title>
-<style>
-*{box-sizing:border-box;font-family:system-ui}
-body{max-width:640px;margin:30px auto;padding:0 16px}
-.box{border:1px solid #ddd;border-radius:8px;padding:16px;margin:12px 0}
-textarea{width:100%;min-height:80px;padding:8px;font-size:15px}
-input{width:100%;padding:8px;margin:6px 0;font-size:15px}
-button{padding:9px 16px;margin:4px;border:none;border-radius:6px;background:#2563eb;color:#fff;font-size:15px}
-.item{padding:10px;border-bottom:1px solid #eee}
-.time{color:#666;font-size:13px}
-</style>
+    <meta charset="UTF-8">
+    <title>留言板</title>
+    <style>
+        *{box-sizing: border-box;margin:0;padding:0;font-family: system-ui}
+        body{max-width:600px;margin:40px auto;padding:0 20px;}
+        h2{text-align:center;margin-bottom:30px;font-size:24px;}
+        .box{border:1px solid #ddd;padding:16px;border-radius:8px;margin-bottom:20px;}
+        input{width:100%;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:6px;margin-bottom:12px;}
+        textarea{width:100%;height:140px;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:6px;margin-bottom:12px;resize:none;}
+        button{width:100%;padding:11px;background:#1677ff;color:#fff;border:none;border-radius:6px;font-size:16px;cursor:pointer;}
+        button:hover{background:#0958d9;}
+        .item{border:1px solid #eee;padding:10px;margin:8px 0;border-radius:6px;}
+        .time{font-size:12px;color:#666;margin-top:6px;}
+    </style>
 </head>
 <body>
 <h2>留言板</h2>
 <div class="box">
-  <div>请输入密码</div>
-  <input id="pwdInput" placeholder="输入密码" type="password">
-  <button onclick="login()">确认登录</button>
+    <div>请输入密码</div>
+    <input id="pwdInput" placeholder="输入密码" type="password">
+    <button onclick="login()">确认登录</button>
 </div>
 
 <div id="guestView" class="box" style="display:none">
-  <h4>访客模式 · 提交留言</h4>
-  <textarea id="msgInput" placeholder="写下你的留言..."></textarea>
-  <br>
-  <button onclick="submitMsg()">提交留言</button>
+    <h4>访客模式 · 提交留言</h4>
+    <textarea id="msgInput" placeholder="写下你的留言..."></textarea>
+    <button onclick="submitMsg()">提交留言</button>
 </div>
 
 <div id="adminView" class="box" style="display:none">
-  <h4>管理员模式 · 全部留言</h4>
-  <textarea id="msgInput2" placeholder="写下你的留言..."></textarea>
-  <br>
-  <button onclick="submitMsg()">提交留言</button>
-  <hr>
-  <div id="listWrap"></div>
+    <h4>管理员模式 · 全部留言</h4>
+    <textarea id="msgInput2" placeholder="写下你的留言..."></textarea>
+    <button onclick="submitMsg()">提交留言</button>
+    <hr style="margin:15px 0;">
+    <div id="listWrap"></div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-// ========== 【这里两处你替换】 ==========
-const SUPABASE_URL = "https://hfyrjlhbjuvjpjdkrco.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_zJYwsJpflEh-qdUqyl4VVw_XEhGTHFb";
-// ======================================
+// 密码设置
+const ADMIN_PWD = "179708";
+const GUEST_PWD = "0718";
+// 云端存储接口（无需你搭建数据库）
+const STORAGE_URL = "https://jsonblob.com/api/jsonBlob/1312045281198985216";
 
-const { createClient } = window.supabase;
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-// 密码你可以自行修改
-const ADMIN_PWD = "179708";   // 你的管理员密码（看全部留言）
-const GUEST_PWD = "0718";   // 发给别人的访客密码（只能留言）
-
+// 登录逻辑
 async function login(){
-  const pwd = document.getElementById("pwdInput").value.trim();
-  document.getElementById("guestView").style.display="none";
-  document.getElementById("adminView").style.display="none";
-  if(pwd===GUEST_PWD){
-    document.getElementById("guestView").style.display="block";
-  }else if(pwd===ADMIN_PWD){
-    document.getElementById("adminView").style.display="block";
-    await loadAllMessage();
-  }else{
-    alert("密码错误");
-  }
+    const pwd = document.getElementById("pwdInput").value.trim();
+    document.getElementById("guestView").style.display="none";
+    document.getElementById("adminView").style.display="none";
+    if(pwd === GUEST_PWD){
+        document.getElementById("guestView").style.display="block";
+    }else if(pwd === ADMIN_PWD){
+        document.getElementById("adminView").style.display="block";
+        await loadAllMsg();
+    }else{
+        alert("密码错误");
+    }
 }
 
+// 提交留言
 async function submitMsg(){
-  const content = (document.getElementById("msgInput").value||document.getElementById("msgInput2").value).trim();
-  if(!content){alert("留言不能为空");return;}
-  const {error}=await supabase.from("message").insert([{content}]);
-  if(error){
-    alert("提交失败："+error.message);
-  }else{
-    alert("留言成功");
-    document.getElementById("msgInput").value="";
-    document.getElementById("msgInput2").value="";
-    await loadAllMessage();
-  }
+    let content;
+    if(document.getElementById("guestView").style.display !== "none"){
+        content = document.getElementById("msgInput").value.trim();
+    }else{
+        content = document.getElementById("msgInput2").value.trim();
+    }
+    if(!content){
+        alert("留言不能为空");
+        return;
+    }
+    // 获取现有留言
+    const res = await fetch(STORAGE_URL);
+    let data = await res.json();
+    if(!Array.isArray(data.messages)) data.messages = [];
+    // 新增留言
+    data.messages.unshift({
+        content: content,
+        time: new Date().toLocaleString()
+    });
+    // 上传保存
+    await fetch(STORAGE_URL,{
+        method:"PUT",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(data)
+    });
+    alert("留言成功！");
+    document.getElementById("msgInput").value = "";
+    document.getElementById("msgInput2").value = "";
+    await loadAllMsg();
 }
 
-async function loadAllMessage(){
-  const {data,error}=await supabase.from("message").select("*").order("created_at",{ascending:false});
-  if(error) return console.error(error);
-  const wrap=document.getElementById("listWrap");
-  wrap.innerHTML="";
-  data.forEach(row=>{
-    const d=new Date(row.created_at);
-    wrap.innerHTML+=`
-    <div class="item">
-      <div>${escapeHtml(row.content)}</div>
-      <div class="time">${d.toLocaleString()}</div>
-    </div>`;
-  })
+// 加载全部留言（仅管理员可见）
+async function loadAllMsg(){
+    const res = await fetch(STORAGE_URL);
+    let data = await res.json();
+    if(!Array.isArray(data.messages)) data.messages = [];
+    const wrap = document.getElementById("listWrap");
+    wrap.innerHTML = "";
+    data.messages.forEach(item=>{
+        wrap.innerHTML += `<div class="item">
+            <div>${escapeHtml(item.content)}</div>
+            <div class="time">${item.time}</div>
+        </div>`;
+    })
 }
 
+// 防止HTML注入
 function escapeHtml(str){
-  return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    return str.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 }
 </script>
 </body>
